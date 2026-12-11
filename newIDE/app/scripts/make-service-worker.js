@@ -3,6 +3,7 @@ const path = require('path');
 const shell = require('shelljs');
 const workboxBuild = require('workbox-build');
 const buildPath = '../public';
+const workboxDirectory = path.join(buildPath, 'workbox');
 const VersionMetadata = require('../src/Version/VersionMetadata');
 
 /**
@@ -42,6 +43,18 @@ const replaceInFile = (file, searchText, replacedText) => {
 /**
  * Create the service worker with workbox.
  */
+const copyLocalWorkboxLibraries = () => {
+  if (typeof workboxBuild.copyWorkboxLibraries !== 'function') {
+    throw new Error(
+      'This GDevelop checkout requires a Workbox version exposing copyWorkboxLibraries().'
+    );
+  }
+
+  return workboxBuild.copyWorkboxLibraries(workboxDirectory).then(() => {
+    console.log('ℹ️ Workbox libraries copied locally for offline use.');
+  });
+};
+
 const buildSW = () => {
   return workboxBuild
     .injectManifest({
@@ -57,6 +70,7 @@ const buildSW = () => {
         'static/js/!local-app*.js', // Exclude electron app.
         'static/js/Resource3DPreview.worker.*.js', // Include the 3D preview worker
         'static/js/BackgroundSerializer.worker.*.js', // Include the serializer worker
+        'workbox/*.js', // Include locally hosted Workbox modules for offline use
         // ...But not libGD.js/wasm (there are cached with their URL
         // query string that depends on the VersionMetadata, see below).
 
@@ -113,4 +127,10 @@ const buildSW = () => {
     });
 };
 
-cleanBuildFiles().then(() => buildSW());
+cleanBuildFiles()
+  .then(copyLocalWorkboxLibraries)
+  .then(buildSW)
+  .catch(error => {
+    console.error('Error while creating the offline service worker:', error);
+    shell.exit(1);
+  });
