@@ -29,10 +29,32 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
-      - name: Preparar Android SDK
+      # Evita que setup-android intente aceptar licencias de forma interactiva.
+      - name: Preparar herramientas Android
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: false
+          log-accepted-android-sdk-licenses: false
+          packages: ''
+
+      # Acepta las licencias en modo no interactivo y comprueba el resultado.
+      - name: Aceptar licencias Android
+        shell: bash
+        run: |
+          set +e
+          yes | sdkmanager --licenses
+          sdkmanager_status=${PIPESTATUS[1]}
+          set -e
+          if [ "$sdkmanager_status" -ne 0 ]; then
+            echo "sdkmanager --licenses terminó con código $sdkmanager_status"
+            exit "$sdkmanager_status"
+          fi
+
+      - name: Instalar paquetes Android necesarios
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Instalar dependencias del editor
         working-directory: newIDE/app
