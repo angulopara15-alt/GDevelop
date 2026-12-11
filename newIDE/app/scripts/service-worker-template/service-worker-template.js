@@ -261,13 +261,19 @@ self.addEventListener('activate', event => {
 self.__WB_DISABLE_DEV_LOGS = true;
 
 // eslint-disable-next-line no-undef
-importScripts(
-  'https://storage.googleapis.com/workbox-cdn/releases/3.5.0/workbox-sw.js'
-);
+// Load the Workbox runtime bundled with this build instead of downloading it
+// from Google at runtime. The build script copies all required Workbox modules
+// into the public/workbox directory. Relative paths keep this compatible with
+// deployments hosted below a sub-path.
+importScripts('workbox/workbox-sw.js');
+
+// Workbox loads its feature modules lazily; point those imports to the local
+// directory as well, so precaching and routing do not require a CDN.
+workbox.setConfig({ modulePathPrefix: 'workbox/' });
 
 /* global workbox */
 if (workbox) {
-  console.log('[ServiceWorker] Workbox loaded successfully');
+  console.log('[ServiceWorker] Local Workbox loaded successfully');
 
   // Will be replaced by make-service-worker.js to include the proper version.
   const VersionMetadata = {};
@@ -330,6 +336,6 @@ if (workbox) {
   );
 } else {
   console.log(
-    '[ServiceWorker] Workbox could not be loaded - no offline support'
+    '[ServiceWorker] Local Workbox could not be loaded - no offline support'
   );
 }
